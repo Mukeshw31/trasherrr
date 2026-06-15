@@ -1,0 +1,171 @@
+import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { 
+  Search, Plus, Clock, Loader2, ChevronLeft, 
+  ChevronRight, User, Car, Wrench, Eye
+} from "lucide-react";
+import api from "../../services/api";
+import "./AppointmentsPage.css";
+
+const AppointmentsPage: React.FC = () => {
+  const navigate = useNavigate();
+  const [appointments, setAppointments] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 8;
+
+  useEffect(() => {
+    const fetch = async () => {
+      try {
+        const res = await api.get("/api/appointments/all");
+        setAppointments(res.data || []);
+      } catch (err) { console.error(err); }
+      finally { setIsLoading(false); }
+    };
+    fetch();
+  }, []);
+
+  const filtered = appointments.filter(apt => {
+    const custName = (apt.customer?.name || "").toLowerCase();
+    const vehMake = (apt.vehicle?.make || "").toLowerCase();
+    return custName.includes(searchTerm.toLowerCase()) || vehMake.includes(searchTerm.toLowerCase());
+  }).filter(apt => statusFilter === "ALL" || apt.status === statusFilter);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
+  const paginated = filtered.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
+
+  if (isLoading) return <div className="ap-loader-container"><Loader2 className="animate-spin" size={48} /></div>;
+
+  return (
+    <div className="ap-page-container">
+      <div className="ap-workspace">
+        <div className="ap-header-widget">
+          <h1 className="ap-page-title">Service Appointments</h1>
+        </div>
+        
+        <div className="ap-section-card">
+          <div className="ap-toolbar">
+            <button className="ap-btn-primary" onClick={() => navigate("/service/appointments/new")}>
+              <Plus size={18} /> New Appointment
+            </button>
+            <div className="ap-toolbar-right">
+              <input className="ap-form-input" placeholder="Search..." onChange={e => setSearchTerm(e.target.value)} />
+              <select className="ap-form-select" onChange={e => setStatusFilter(e.target.value)}>
+                <option value="ALL">All Statuses</option>
+                <option value="SCHEDULED">Scheduled</option>
+                <option value="IN_SHOP">In Shop</option>
+                <option value="COMPLETED">Completed</option>
+              </select>
+            </div>
+          </div>
+          
+          <div className="ap-table-responsive">
+            <table className="ap-table">
+              <thead>
+                <tr>
+                  <th>Date & Time</th>
+                  <th>Customer</th>
+                  <th>Vehicle</th>
+                  <th>Service Type</th>
+                  <th>Status</th>
+                  <th style={{ textAlign: 'right' }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {paginated.map((apt, index) => (
+                  <tr key={index}>
+                    <td>
+                      <div className="ap-cell-flex">
+                        <Clock size={14} className="ap-icon-dim" />
+                        {new Date(apt.scheduledAt).toLocaleDateString()} {new Date(apt.scheduledAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}
+                      </div>
+                    </td>
+                    <td>
+                      <div className="ap-cell-flex">
+                        <User size={14} className="ap-icon-dim" />
+                        {apt.customer?.name || "Unknown"}
+                      </div>
+                    </td>
+                    <td>
+                      <div className="ap-cell-flex">
+                        <Car size={14} className="ap-icon-dim" />
+                        {apt.vehicle?.make} {apt.vehicle?.model}
+                      </div>
+                    </td>
+                    <td>
+                      <div className="ap-cell-flex">
+                        <Wrench size={14} className="ap-icon-dim" />
+                        {apt.serviceType}
+                      </div>
+                    </td>
+                    <td>
+                      <span className={`ap-badge ${apt.status}`}>{apt.status.replace("_", " ")}</span>
+                    </td>
+                    <td style={{ textAlign: 'right' }}>
+                        <button className="ap-action-btn">
+                            <Eye size={14} /> View
+                        </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="ap-pagination">
+            <span className="ap-page-info">Page {currentPage} of {totalPages}</span>
+            <div className="ap-pagination-buttons">
+              <button className="ap-page-btn" onClick={() => setCurrentPage(p => p - 1)} disabled={currentPage === 1}><ChevronLeft size={18}/></button>
+              <button className="ap-page-btn" onClick={() => setCurrentPage(p => p + 1)} disabled={currentPage >= totalPages}><ChevronRight size={18}/></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+export default AppointmentsPage;/* Container & Layout */
+.ap-page-container { display: flex; flex-direction: column; height: 100vh; background-color: #f4f7f9; font-family: 'Inter', system-ui, sans-serif; overflow: hidden; }
+.ap-workspace { flex: 1; padding: 2.5rem 3rem; overflow-y: auto; display: flex; flex-direction: column; gap: 28px; }
+
+/* Header & Cards */
+.ap-header-widget { background: #ffffff; padding: 24px 32px; border-radius: 16px; border: 1px solid #e2e8f0; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); }
+.ap-page-title { font-size: 1.75rem; font-weight: 800; color: #0f172a; margin: 0; }
+.ap-section-card { background-color: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); }
+
+/* Toolbar */
+.ap-toolbar { padding: 20px 24px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
+.ap-btn-primary { padding: 10px 20px; background-color: #2563eb; color: white; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+.ap-form-input, .ap-form-select { padding: 10px 16px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.95rem; color: #0f172a; }
+
+/* Table */
+.ap-table-responsive { width: 100%; overflow-x: auto; }
+.ap-table { width: 100%; border-collapse: collapse; text-align: left; }
+.ap-table th { padding: 20px 24px; font-size: 0.85rem; font-weight: 700; color: #475569; text-transform: uppercase; border-bottom: 2px solid #e2e8f0; background-color: #f8fafc; }
+.ap-table td { padding: 22px 24px; font-size: 1rem; color: #1e293b; font-weight: 500; border-bottom: 1px solid #f1f5f9; }
+.ap-cell-flex { display: flex; align-items: center; gap: 10px; }
+.ap-icon-dim { color: #94a3b8; }
+
+/* Row Hover Interaction */
+.ap-table tbody tr { transition: all 0.2s ease; cursor: pointer; }
+.ap-table tbody tr:hover { background-color: #f8fafc; border-left: 4px solid #2563eb; }
+
+/* Action Button */
+.ap-action-btn { padding: 6px 12px; background: #f1f5f9; border: none; border-radius: 6px; color: #475569; font-weight: 600; cursor: pointer; transition: all 0.2s; font-size: 0.8rem; display: flex; align-items: center; gap: 6px; }
+.ap-action-btn:hover { background: #e2e8f0; color: #1e293b; }
+
+/* Badges */
+.ap-badge { padding: 6px 14px; border-radius: 8px; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; background-color: #f1f5f9; border: 1px solid #e2e8f0; }
+.ap-badge.IN_SHOP { background-color: #fef3c7; color: #92400e; border-color: #fde68a; }
+.ap-badge.SCHEDULED { background-color: #eff6ff; color: #1e40af; border-color: #bfdbfe; }
+.ap-badge.COMPLETED { background-color: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
+
+/* Pagination */
+.ap-pagination { display: flex; justify-content: flex-end; align-items: center; gap: 16px; padding: 16px 24px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; }
+.ap-page-btn { padding: 6px 12px; border-radius: 6px; border: 1px solid #cbd5e1; background-color: #ffffff; cursor: pointer; }
+
+
+
+
